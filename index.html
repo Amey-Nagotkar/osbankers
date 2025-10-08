@@ -1,0 +1,276 @@
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banker's Algorithm Visualizer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    body {
+        font-family: 'Poppins', sans-serif;
+        background: linear-gradient(135deg, #f9f9f9, #e3f2fd);
+        min-height: 100vh;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+    }
+    h1 {
+        margin-bottom: 10px;
+        color: #01579b;
+        font-size: 2.4rem;
+        text-align: center;
+        font-weight: 700;
+        letter-spacing: 1px;
+    }
+    label {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #01579b;
+    }
+    input[type="number"] {
+        width: 70px;
+        height: 36px;
+        margin: 6px;
+        text-align: center;
+        font-size: 15px;
+        border-radius: 8px;
+        border: 2px solid #0288d1;
+        background-color: #e1f5fe;
+        transition: 0.3s ease;
+    }
+    input[type="number"]:focus {
+        outline: none;
+        border-color: #01579b;
+        box-shadow: 0 0 6px #0288d1;
+    }
+    button {
+        margin-top: 15px;
+        padding: 10px 25px;
+        font-size: 16px;
+        border-radius: 25px;
+        border: none;
+        background: linear-gradient(90deg, #0288d1, #26c6da);
+        color: white;
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.3s;
+    }
+    button:hover {
+        transform: scale(1.05);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    #matrices {
+        display: flex;
+        gap: 20px;
+        margin-top: 30px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    table {
+        border-collapse: separate;
+        border-spacing: 10px;
+        border-radius: 12px;
+        padding: 10px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        background-color: #ffffff;
+    }
+    th, td {
+        border: 2px solid #0288d1;
+        border-radius: 8px;
+        height: 50px;
+        width: 70px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 16px;
+        color: #01579b;
+    }
+    th {
+        background-color: #0288d1;
+        color: white;
+    }
+    td {
+        background-color: #b3e5fc;
+    }
+    #need td {
+        background-color: #ffe0b2;
+        color: #e65100;
+    }
+    #result {
+        margin-top: 25px;
+        font-weight: bold;
+        font-size: 20px;
+        color: #00796b;
+        text-align: center;
+    }
+    #charts-container {
+        margin-top: 40px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 30px;
+    }
+    .chart-card {
+        background: #fff;
+        border-radius: 15px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        padding: 20px;
+        width: 340px;
+    }
+    canvas {
+        max-width: 100%;
+        height: 250px;
+    }
+    @media (max-width: 900px) {
+        #matrices {
+            flex-direction: column;
+            gap: 20px;
+        }
+        table {
+            width: 90%;
+        }
+    }
+</style>
+</head>
+<body>
+<h1>Banker's Algorithm</h1>
+<div>
+    <label>Number of Processes:</label>
+    <input type="number" id="numProcesses" min="1" value="3">
+    <button onclick="generateTables()">Generate Tables</button>
+</div>
+<div style="margin-top:20px;">
+    <label>Available Resources (A, B, C):</label><br>
+    <input type="number" id="availA" value="3">
+    <input type="number" id="availB" value="3">
+    <input type="number" id="availC" value="2">
+</div>
+<div id="matrices"></div>
+<button onclick="executeBankers()">Check Safe State</button>
+<div id="result"></div>
+<div id="charts-container">
+    <div class="chart-card">
+        <h3 style="text-align:center;color:#01579b;">Available vs Allocated</h3>
+        <canvas id="availAllocChart"></canvas>
+    </div>
+    <div class="chart-card">
+        <h3 style="text-align:center;color:#01579b;">Need vs Allocation</h3>
+        <canvas id="needAllocChart"></canvas>
+    </div>
+    <div class="chart-card">
+        <h3 style="text-align:center;color:#01579b;">Resource Allocation Share</h3>
+        <canvas id="resourceAllocChart"></canvas>
+    </div>
+</div>
+<script>
+function generateTables() {
+    const n = parseInt(document.getElementById("numProcesses").value);
+    const matricesDiv = document.getElementById("matrices");
+    matricesDiv.innerHTML = '';
+    const tableNames = ['Allocation', 'Maximum', 'Need'];
+    tableNames.forEach(name => {
+        const table = document.createElement('table');
+        table.id = name.toLowerCase();
+        let html = `<tr><th colspan="3">${name}</th></tr><tr><th>A</th><th>B</th><th>C</th></tr>`;
+        for(let i=0;i<n;i++){
+            html += '<tr>';
+            for(let j=0;j<3;j++){
+                if(name === 'Need') html += '<td></td>';
+                else html += '<td><input type="number" value="0"></td>';
+            }
+            html += '</tr>';
+        }
+        table.innerHTML = html;
+        matricesDiv.appendChild(table);
+    });
+}
+function executeBankers() {
+    const allocTable = document.querySelectorAll("#allocation tr");
+    const maxTable = document.querySelectorAll("#maximum tr");
+    const needTable = document.querySelectorAll("#need tr");
+    const n = parseInt(document.getElementById("numProcesses").value);
+    const m = 3;
+    let alloc = [], max = [], need = [];
+    for (let i = 2; i < 2+n; i++) {
+        alloc[i-2] = [];
+        max[i-2] = [];
+        need[i-2] = [];
+        for (let j = 0; j < m; j++) {
+            alloc[i-2][j] = parseInt(allocTable[i].cells[j].querySelector("input").value);
+            max[i-2][j] = parseInt(maxTable[i].cells[j].querySelector("input").value);
+            need[i-2][j] = max[i-2][j] - alloc[i-2][j];
+            needTable[i].cells[j].textContent = need[i-2][j];
+        }
+    }
+    let avail = [
+        parseInt(document.getElementById("availA").value),
+        parseInt(document.getElementById("availB").value),
+        parseInt(document.getElementById("availC").value)
+    ];
+    let finish = Array(n).fill(false);
+    let sequence = [];
+    let progress;
+    do {
+        progress = false;
+        for (let i = 0; i < n; i++) {
+            if (!finish[i] && need[i][0] <= avail[0] && need[i][1] <= avail[1] && need[i][2] <= avail[2]) {
+                for (let j = 0; j < m; j++) avail[j] += alloc[i][j];
+                finish[i] = true;
+                sequence.push(`P${i}`);
+                progress = true;
+            }
+        }
+    } while(progress);
+    const resultDiv = document.getElementById("result");
+    if (sequence.length === n) {
+        resultDiv.innerHTML = `✅ Safe State!<br>Sequence: ${sequence.join(" → ")}`;
+    } else {
+        resultDiv.innerHTML = "⚠️ Unsafe State!";
+    }
+
+    updateCharts(alloc, need, avail, sequence, n);
+}
+
+function updateCharts(alloc, need, avail, sequence, n) {
+    const totalAlloc = alloc.reduce((sum, row) => sum.map((v,i)=>v+row[i]), [0,0,0]);
+    const totalNeed = need.reduce((sum, row) => sum.map((v,i)=>v+row[i]), [0,0,0]);
+
+    const ctx1 = document.getElementById('availAllocChart').getContext('2d');
+    const ctx2 = document.getElementById('needAllocChart').getContext('2d');
+    const ctx3 = document.getElementById('resourceAllocChart').getContext('2d');
+// chart.js Amey
+    new Chart(ctx1, {
+        type: 'pie',
+        data: {
+            labels: ['Available', 'Allocated'],
+            datasets: [{
+                data: [avail.reduce((a,b)=>a+b,0), totalAlloc.reduce((a,b)=>a+b,0)],
+                backgroundColor: ['#4db6ac', '#0288d1']
+            }]
+        }
+    });
+    new Chart(ctx2, {
+        type: 'pie',
+        data: {
+            labels: ['Need', 'Allocation'],
+            datasets: [{
+                data: [totalNeed.reduce((a,b)=>a+b,0), totalAlloc.reduce((a,b)=>a+b,0)],
+                backgroundColor: ['#ffb74d', '#64b5f6']
+            }]
+        }
+    });
+    new Chart(ctx3, {
+        type: 'pie',
+        data: {
+            labels: ['A', 'B', 'C'],
+            datasets: [{
+                data: totalAlloc,
+                backgroundColor: ['#42a5f5', '#26a69a', '#ef5350']
+            }]
+        }
+    });
+}
+// Default initialization
+generateTables();
+</script>
+</body>
+</html>
